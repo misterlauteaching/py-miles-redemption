@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import Cropper from "react-easy-crop";
 import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { X, Upload } from "lucide-react";
@@ -38,6 +38,14 @@ export default function ImageCropModal({ imageSrc, onClose, onUploaded }) {
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
   const [uploading, setUploading] = useState(false);
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   const onCropComplete = useCallback((_, croppedPixels) => {
     setCroppedAreaPixels(croppedPixels);
   }, []);
@@ -58,16 +66,32 @@ export default function ImageCropModal({ imageSrc, onClose, onUploaded }) {
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="crop-modal">
-        <div className="drawer-header">
-          <h3>Crop Gift Photo (1:1 Square)</h3>
-          <button className="icon-btn" onClick={onClose}>
-            <X size={20} />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Crop Gift Photo"
+      className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+      onClick={onClose}
+    >
+      <div
+        className="glass-surface w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl overflow-hidden animate-modal-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-6 py-4 border-b border-border-warm/80 flex items-center justify-between">
+          <h3 className="font-serif text-lg font-bold text-ink">
+            Crop Gift Photo (1:1 Square)
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-ivory-deep/70 transition-colors"
+          >
+            <X size={18} />
           </button>
         </div>
 
-        <div className="crop-container">
+        <div className="relative w-full h-80 bg-ink">
           <Cropper
             image={imageSrc}
             crop={crop}
@@ -79,9 +103,9 @@ export default function ImageCropModal({ imageSrc, onClose, onUploaded }) {
           />
         </div>
 
-        <div className="crop-controls">
-          <label>
-            Zoom:
+        <div className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/60">
+          <label className="flex items-center gap-3 text-sm font-medium text-ink-soft flex-1">
+            <span>Zoom</span>
             <input
               type="range"
               min={1}
@@ -89,11 +113,17 @@ export default function ImageCropModal({ imageSrc, onClose, onUploaded }) {
               step={0.1}
               value={zoom}
               onChange={(e) => setZoom(Number(e.target.value))}
+              className="flex-1 accent-[#B68D40] cursor-pointer"
             />
           </label>
-          <button className="add-btn" disabled={uploading} onClick={handleUpload}>
-            <Upload size={16} />
-            {uploading ? "Uploading..." : "Crop & Save Photo"}
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={handleUpload}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-gold active:scale-[0.97] disabled:bg-ink-muted/40 disabled:cursor-not-allowed transition-all"
+          >
+            <Upload size={15} />
+            <span>{uploading ? "Uploading..." : "Crop & Save Photo"}</span>
           </button>
         </div>
       </div>

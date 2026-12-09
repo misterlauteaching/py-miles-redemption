@@ -1,11 +1,33 @@
 import { useEffect, useState } from "react";
 import { ref, onValue, update, push, set, remove } from "firebase/database";
 import * as XLSX from "xlsx";
-import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType } from "docx";
+import {
+  Document,
+  Packer,
+  Paragraph,
+  TextRun,
+  Table,
+  TableRow,
+  TableCell,
+  WidthType,
+} from "docx";
 import { saveAs } from "file-saver";
-import { FileSpreadsheet, FileText, Plus, Check, X, PackageCheck, Upload, Image as ImageIcon, Pencil } from "lucide-react";
+import {
+  FileSpreadsheet,
+  FileText,
+  Plus,
+  Check,
+  X,
+  PackageCheck,
+  Upload,
+  Image as ImageIcon,
+  Pencil,
+  Trash2,
+  Package,
+} from "lucide-react";
 import { db } from "../firebase";
 import ImageCropModal from "./ImageCropModal";
+import RevealOnScroll from "./RevealOnScroll";
 
 const GIFT_CATEGORIES = [
   "文具",
@@ -18,10 +40,10 @@ const GIFT_CATEGORIES = [
   "日用品",
   "精品",
   "玩具",
-  "其他"
+  "其他",
 ];
 
-export default function AdminPanel({ gifts }) {
+export default function AdminPanel({ gifts, t }) {
   const [orders, setOrders] = useState([]);
   const [statusFilter, setStatusFilter] = useState("pending");
   const [activeTab, setActiveTab] = useState("orders");
@@ -35,7 +57,12 @@ export default function AdminPanel({ gifts }) {
 
   // Inline Edit State
   const [editingGiftId, setEditingGiftId] = useState(null);
-  const [editForm, setEditForm] = useState({ name: "", category: "", points: 0, stock: 0 });
+  const [editForm, setEditForm] = useState({
+    name: "",
+    category: "",
+    points: 0,
+    stock: 0,
+  });
 
   // Cropper Modal State
   const [cropImageSrc, setCropImageSrc] = useState(null);
@@ -65,16 +92,19 @@ export default function AdminPanel({ gifts }) {
       "Order Number": o.orderNumber,
       "Student ID": o.studentId,
       "Chinese Name": o.chName,
-      "Items": o.items.map((i) => `${i.name} (x${i.qty})`).join(", "),
+      Items: o.items.map((i) => `${i.name} (x${i.qty})`).join(", "),
       "Total Silver Miles": o.totalPoints,
-      "Status": o.status.toUpperCase(),
-      "Date": new Date(o.createdAt).toLocaleString(),
+      Status: o.status.toUpperCase(),
+      Date: new Date(o.createdAt).toLocaleString(),
     }));
 
     const worksheet = XLSX.utils.json_to_sheet(rows);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "PY Miles Orders");
-    XLSX.writeFile(workbook, `PY_Miles_Orders_${statusFilter}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(
+      workbook,
+      `PY_Miles_Orders_${statusFilter}_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
   };
 
   const exportReceiptDocx = async (order) => {
@@ -84,7 +114,9 @@ export default function AdminPanel({ gifts }) {
           children: [
             new TableCell({ children: [new Paragraph(item.name)] }),
             new TableCell({ children: [new Paragraph(String(item.qty))] }),
-            new TableCell({ children: [new Paragraph(String(item.points * item.qty))] }),
+            new TableCell({
+              children: [new Paragraph(String(item.points * item.qty))],
+            }),
           ],
         })
     );
@@ -93,38 +125,85 @@ export default function AdminPanel({ gifts }) {
       sections: [
         {
           children: [
-            new Paragraph({ children: [new TextRun({ text: "Pui Ying Secondary School", bold: true, size: 32 })] }),
             new Paragraph({
-              children: [new TextRun({ text: "PY Miles Gift Redemption - Confirmation of Receipt", bold: true, size: 24 })],
+              children: [
+                new TextRun({
+                  text: "Pui Ying Secondary School",
+                  bold: true,
+                  size: 32,
+                }),
+              ],
+            }),
+            new Paragraph({
+              children: [
+                new TextRun({
+                  text: "PY Miles Gift Redemption - Confirmation of Receipt",
+                  bold: true,
+                  size: 24,
+                }),
+              ],
               spacing: { after: 300 },
             }),
             new Paragraph(`Order Number: ${order.orderNumber}`),
             new Paragraph(`Student ID: ${order.studentId}`),
             new Paragraph(`Student Name: ${order.chName}`),
-            new Paragraph(`Order Date: ${new Date(order.createdAt).toLocaleDateString()}`),
+            new Paragraph(
+              `Order Date: ${new Date(order.createdAt).toLocaleDateString()}`
+            ),
             new Paragraph({ text: "", spacing: { after: 200 } }),
             new Table({
               width: { size: 100, type: WidthType.PERCENTAGE },
               rows: [
                 new TableRow({
                   children: [
-                    new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Gift Item", bold: true })] })] }),
-                    new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Qty", bold: true })] })] }),
-                    new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Silver Miles", bold: true })] })] }),
+                    new TableCell({
+                      children: [
+                        new Paragraph({
+                          children: [new TextRun({ text: "Gift Item", bold: true })],
+                        }),
+                      ],
+                    }),
+                    new TableCell({
+                      children: [
+                        new Paragraph({
+                          children: [new TextRun({ text: "Qty", bold: true })],
+                        }),
+                      ],
+                    }),
+                    new TableCell({
+                      children: [
+                        new Paragraph({
+                          children: [
+                            new TextRun({ text: "Silver Miles", bold: true }),
+                          ],
+                        }),
+                      ],
+                    }),
                   ],
                 }),
                 ...itemRows,
               ],
             }),
             new Paragraph({
-              children: [new TextRun({ text: `Total Silver Miles to Deduct: ${order.totalPoints}`, bold: true })],
+              children: [
+                new TextRun({
+                  text: `Total Silver Miles to Deduct: ${order.totalPoints}`,
+                  bold: true,
+                }),
+              ],
               spacing: { before: 300, after: 400 },
             }),
-            new Paragraph("I confirm that I have received the above item(s) in good condition."),
+            new Paragraph(
+              "I confirm that I have received the above item(s) in good condition."
+            ),
             new Paragraph({ text: "", spacing: { after: 400 } }),
-            new Paragraph("Student Signature: ________________________      Date: ________________"),
+            new Paragraph(
+              "Student Signature: ________________________      Date: ________________"
+            ),
             new Paragraph({ text: "", spacing: { after: 200 } }),
-            new Paragraph("Teacher-in-Charge: ________________________      (Points Deducted: [  ])"),
+            new Paragraph(
+              "Teacher-in-Charge: ________________________      (Points Deducted: [  ])"
+            ),
           ],
         },
       ],
@@ -136,8 +215,20 @@ export default function AdminPanel({ gifts }) {
 
   const downloadGiftTemplate = () => {
     const sample = [
-      { Name: "Pilot G2 Pen", Category: "文具", Points: 10, Stock: 30, ImageUrl: "" },
-      { Name: "School Folder", Category: "文具", Points: 15, Stock: 50, ImageUrl: "" },
+      {
+        Name: "Pilot G2 Pen",
+        Category: "文具",
+        Points: 10,
+        Stock: 30,
+        ImageUrl: "",
+      },
+      {
+        Name: "School Folder",
+        Category: "文具",
+        Points: 15,
+        Stock: 50,
+        ImageUrl: "",
+      },
     ];
     const ws = XLSX.utils.json_to_sheet(sample);
     const wb = XLSX.utils.book_new();
@@ -239,133 +330,230 @@ export default function AdminPanel({ gifts }) {
   const filteredOrders = orders.filter((o) => o.status === statusFilter);
 
   return (
-    <div className="admin-panel">
-      <div className="tabs">
-        <button
-          className={`tab-btn ${activeTab === "orders" ? "active" : ""}`}
-          onClick={() => setActiveTab("orders")}
-        >
-          Manage Orders
-        </button>
-        <button
-          className={`tab-btn ${activeTab === "gifts" ? "active" : ""}`}
-          onClick={() => setActiveTab("gifts")}
-        >
-          Manage Gifts ({gifts.length})
-        </button>
-      </div>
+    <div className="space-y-6">
+      {/* Header & Top Switcher */}
+      <RevealOnScroll>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+            {t?.adminPanel || "Admin Panel"}
+          </h1>
+
+          <div className="inline-flex items-center gap-1.5 p-1 rounded-2xl glass-pill self-start">
+            <button
+              type="button"
+              onClick={() => setActiveTab("orders")}
+              className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 active:scale-[0.97] ${
+                activeTab === "orders"
+                  ? "bg-ink text-white shadow-sm"
+                  : "text-ink-soft hover:text-ink"
+              }`}
+            >
+              Manage Orders
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("gifts")}
+              className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 active:scale-[0.97] tabular-nums ${
+                activeTab === "gifts"
+                  ? "bg-ink text-white shadow-sm"
+                  : "text-ink-soft hover:text-ink"
+              }`}
+            >
+              Manage Gifts ({gifts.length})
+            </button>
+          </div>
+        </div>
+      </RevealOnScroll>
 
       {activeTab === "orders" ? (
-        <div>
-          <div className="admin-toolbar">
-            <div className="category-pills">
-              {["pending", "approved", "completed", "rejected"].map((st) => (
-                <button
-                  key={st}
-                  className={`pill ${statusFilter === st ? "active" : ""}`}
-                  onClick={() => setStatusFilter(st)}
-                >
-                  {st.toUpperCase()} ({orders.filter((o) => o.status === st).length})
-                </button>
-              ))}
+        <div className="space-y-5">
+          {/* Toolbar */}
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0 md:flex-wrap">
+              {["pending", "approved", "completed", "rejected"].map((st) => {
+                const isSelected = statusFilter === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-all duration-200 active:scale-95 tabular-nums ${
+                      isSelected
+                        ? "bg-ink text-white shadow-sm"
+                        : "glass-pill text-ink-soft hover:bg-white hover:text-ink"
+                    }`}
+                  >
+                    {st.toUpperCase()} (
+                    {orders.filter((o) => o.status === st).length})
+                  </button>
+                );
+              })}
             </div>
-            <button className="export-btn" onClick={exportToExcel}>
-              <FileSpreadsheet size={16} /> Export to Excel
+
+            <button
+              type="button"
+              onClick={exportToExcel}
+              className="self-start md:self-auto inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-emerald-800 active:scale-[0.97] transition-all"
+            >
+              <FileSpreadsheet size={16} />
+              <span>Export to Excel</span>
             </button>
           </div>
 
-          <div className="order-list">
-            {filteredOrders.length === 0 ? (
-              <p className="empty-state">No {statusFilter} orders.</p>
-            ) : (
-              filteredOrders.map((order) => (
-                <div key={order.id} className="order-card">
-                  <div className="order-header">
-                    <div>
-                      <strong>{order.orderNumber}</strong> — {order.chName} ({order.studentId})
+          {/* Orders List */}
+          {filteredOrders.length === 0 ? (
+            <div className="glass-card rounded-3xl py-16 px-6 text-center text-sm text-ink-muted">
+              No {statusFilter} orders.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {filteredOrders.map((order, idx) => (
+                <RevealOnScroll key={order.id} delay={(idx % 6) * 45}>
+                  <article className="glass-card rounded-2xl p-5 flex flex-col h-full">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-border-warm/70">
+                      <div className="text-sm text-ink">
+                        <strong className="font-serif text-base font-bold">
+                          {order.orderNumber}
+                        </strong>{" "}
+                        <span className="text-ink-muted">—</span>{" "}
+                        <span className="font-medium">{order.chName}</span>{" "}
+                        <span className="text-xs text-ink-muted">
+                          ({order.studentId})
+                        </span>
+                      </div>
+                      <strong className="text-sm font-bold text-gold tabular-nums">
+                        {order.totalPoints} Silver Miles
+                      </strong>
                     </div>
-                    <strong>{order.totalPoints} Silver Miles</strong>
-                  </div>
-                  <ul className="order-items">
-                    {order.items?.map((i, idx) => (
-                      <li key={idx}>{i.name} × {i.qty}</li>
-                    ))}
-                  </ul>
-                  <div className="admin-actions">
-                    {order.status === "pending" && (
-                      <>
-                        <button className="btn-approve" onClick={() => updateOrderStatus(order.id, "approved")}>
-                          <Check size={15} /> Approve
+
+                    <ul className="py-3 space-y-1.5 text-sm text-ink-soft flex-1 list-disc list-inside">
+                      {order.items?.map((i, itemIdx) => (
+                        <li key={itemIdx}>
+                          {i.name} × {i.qty}
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="pt-3 border-t border-border-warm/70 flex flex-wrap gap-2">
+                      {order.status === "pending" && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => updateOrderStatus(order.id, "approved")}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-hover active:scale-95 transition-all"
+                          >
+                            <Check size={14} /> Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateOrderStatus(order.id, "rejected")}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 active:scale-95 transition-all"
+                          >
+                            <X size={14} /> Reject
+                          </button>
+                        </>
+                      )}
+                      {order.status === "approved" && (
+                        <button
+                          type="button"
+                          onClick={() => updateOrderStatus(order.id, "completed")}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 active:scale-95 transition-all"
+                        >
+                          <PackageCheck size={14} /> Mark Completed
                         </button>
-                        <button className="btn-reject" onClick={() => updateOrderStatus(order.id, "rejected")}>
-                          <X size={15} /> Reject
-                        </button>
-                      </>
-                    )}
-                    {order.status === "approved" && (
-                      <button className="btn-complete" onClick={() => updateOrderStatus(order.id, "completed")}>
-                        <PackageCheck size={15} /> Mark Completed
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => exportReceiptDocx(order)}
+                        className="inline-flex items-center gap-1.5 rounded-xl glass-pill px-3.5 py-2 text-xs font-semibold text-ink-soft hover:bg-white hover:text-ink active:scale-95 transition-all"
+                      >
+                        <FileText size={14} /> Download .docx Receipt
                       </button>
-                    )}
-                    <button className="btn-docx" onClick={() => exportReceiptDocx(order)}>
-                      <FileText size={15} /> Download .docx Receipt
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+                    </div>
+                  </article>
+                </RevealOnScroll>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
-        <div className="gifts-admin">
-          {/* Bulk Import Bar */}
-          <div className="add-gift-form">
-            <div className="admin-toolbar" style={{ marginBottom: 0 }}>
-              <div>
-                <h3>Bulk Import Gifts</h3>
-                <p className="muted">Upload an Excel (.xlsx) or CSV file with columns: Name, Category, Points, Stock</p>
-              </div>
-              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                <button type="button" className="pill" onClick={downloadGiftTemplate}>
-                  Download Template
-                </button>
-                <label className="export-btn" style={{ cursor: "pointer" }}>
-                  <Upload size={16} /> Bulk Import Excel/CSV
-                  <input type="file" accept=".xlsx,.xls,.csv" hidden onChange={handleBulkImport} />
-                </label>
-              </div>
+        <div className="space-y-5">
+          {/* Bulk Import Card */}
+          <section className="glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h2 className="font-serif text-lg font-bold text-ink">
+                Bulk Import Gifts
+              </h2>
+              <p className="text-xs sm:text-sm text-ink-muted mt-0.5">
+                Upload an Excel (.xlsx) or CSV file with columns: Name, Category,
+                Points, Stock
+              </p>
             </div>
-          </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={downloadGiftTemplate}
+                className="glass-pill rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold text-ink-soft hover:bg-white hover:text-ink active:scale-95 transition-all"
+              >
+                Download Template
+              </button>
+              <label className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-emerald-800 active:scale-95 transition-all cursor-pointer">
+                <Upload size={15} />
+                <span>Bulk Import Excel/CSV</span>
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  hidden
+                  onChange={handleBulkImport}
+                />
+              </label>
+            </div>
+          </section>
 
-          {/* Single Gift Form */}
-          <form className="add-gift-form" onSubmit={handleAddGift}>
-            <h3>Add Single Gift</h3>
-            <div className="form-grid">
-              <div className="form-field">
-                <label>Gift Name</label>
+          {/* Add Single Gift Form */}
+          <form
+            className="glass-card rounded-2xl p-5 space-y-4"
+            onSubmit={handleAddGift}
+          >
+            <h2 className="font-serif text-lg font-bold text-ink">
+              Add Single Gift
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5 items-end">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-ink-soft">
+                  Gift Name
+                </label>
                 <input
                   type="text"
                   placeholder="e.g. Pilot Pen"
                   value={giftName}
                   onChange={(e) => setGiftName(e.target.value)}
                   required
+                  className="glass-input rounded-xl px-3.5 py-2.5 text-sm text-ink"
                 />
               </div>
 
-              <div className="form-field">
-                <label>Category</label>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-ink-soft">
+                  Category
+                </label>
                 <select
                   value={giftCategory}
                   onChange={(e) => setGiftCategory(e.target.value)}
+                  className="glass-input rounded-xl px-3.5 py-2.5 text-sm text-ink"
                 >
                   {GIFT_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>{cat}</option>
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
                   ))}
                 </select>
               </div>
 
-              <div className="form-field">
-                <label>Silver Miles</label>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-ink-soft">
+                  Silver Miles
+                </label>
                 <input
                   type="number"
                   placeholder="10"
@@ -373,11 +561,14 @@ export default function AdminPanel({ gifts }) {
                   onChange={(e) => setGiftPoints(e.target.value)}
                   min="1"
                   required
+                  className="glass-input rounded-xl px-3.5 py-2.5 text-sm text-ink tabular-nums"
                 />
               </div>
 
-              <div className="form-field">
-                <label>Stock</label>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-ink-soft">
+                  Stock
+                </label>
                 <input
                   type="number"
                   placeholder="20"
@@ -385,89 +576,153 @@ export default function AdminPanel({ gifts }) {
                   onChange={(e) => setGiftStock(e.target.value)}
                   min="0"
                   required
+                  className="glass-input rounded-xl px-3.5 py-2.5 text-sm text-ink tabular-nums"
                 />
               </div>
 
-              <div className="form-field">
-                <label>Gift Photo</label>
-                <label className="pill" style={{ display: "flex", alignItems: "center", gap: "6px", justifyContent: "center", cursor: "pointer" }}>
-                  <ImageIcon size={16} />
-                  {giftImage ? "Photo Ready ✓" : "Upload & Crop Photo"}
-                  <input type="file" accept="image/*" hidden onChange={(e) => handlePickPhoto(e, null)} />
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-ink-soft">
+                  Gift Photo
+                </label>
+                <label className="glass-pill rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium text-ink-soft hover:bg-white hover:text-ink flex items-center justify-center gap-1.5 cursor-pointer transition-all">
+                  <ImageIcon size={15} className="text-gold" />
+                  <span className="truncate">
+                    {giftImage ? "Photo Ready ✓" : "Upload & Crop"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) => handlePickPhoto(e, null)}
+                  />
                 </label>
               </div>
 
-              <div className="form-field" style={{ justifyContent: "flex-end" }}>
-                <button type="submit" className="add-btn" style={{ justifyContent: "center", height: "36px" }}>
-                  <Plus size={16} /> Add Gift
-                </button>
-              </div>
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-gold active:scale-[0.97] transition-all"
+              >
+                <Plus size={16} /> Add Gift
+              </button>
             </div>
           </form>
 
           {/* Existing Gifts List */}
-          <div className="gift-table">
+          <div className="space-y-2.5">
             {gifts.map((g) => (
-              <div key={g.id} className="gift-row">
+              <div
+                key={g.id}
+                className="glass-card rounded-2xl p-3.5 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              >
                 {editingGiftId === g.id ? (
-                  <div className="edit-gift-inline">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 w-full items-center">
                     <input
                       type="text"
                       value={editForm.name}
-                      onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, name: e.target.value })
+                      }
                       placeholder="Gift Name"
+                      className="sm:col-span-4 glass-input rounded-xl px-3 py-2 text-sm text-ink"
                     />
                     <select
                       value={editForm.category}
-                      onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, category: e.target.value })
+                      }
+                      className="sm:col-span-2 glass-input rounded-xl px-3 py-2 text-sm text-ink"
                     >
                       {GIFT_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>{cat}</option>
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
                       ))}
                     </select>
                     <input
                       type="number"
                       value={editForm.points}
-                      onChange={(e) => setEditForm({ ...editForm, points: e.target.value })}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, points: e.target.value })
+                      }
                       min="1"
-                      style={{ width: "80px" }}
+                      className="sm:col-span-2 glass-input rounded-xl px-3 py-2 text-sm text-ink tabular-nums"
                     />
                     <input
                       type="number"
                       value={editForm.stock}
-                      onChange={(e) => setEditForm({ ...editForm, stock: e.target.value })}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, stock: e.target.value })
+                      }
                       min="0"
-                      style={{ width: "80px" }}
+                      className="sm:col-span-2 glass-input rounded-xl px-3 py-2 text-sm text-ink tabular-nums"
                     />
-                    <button className="btn-approve" onClick={() => handleSaveEdit(g.id)}>
-                      <Check size={14} /> Save
-                    </button>
-                    <button className="pill" onClick={() => setEditingGiftId(null)}>
-                      Cancel
-                    </button>
+                    <div className="sm:col-span-2 flex items-center gap-2 justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleSaveEdit(g.id)}
+                        className="inline-flex items-center gap-1 rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-white hover:bg-gold active:scale-95 transition-all"
+                      >
+                        <Check size={14} /> Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingGiftId(null)}
+                        className="glass-pill rounded-xl px-3 py-2 text-xs font-semibold text-ink-soft hover:bg-white transition-all"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <>
-                    <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                    <div className="flex items-center gap-3.5 min-w-0">
                       {g.imageUrl ? (
-                        <img src={g.imageUrl} alt={g.name} style={{ width: 40, height: 40, borderRadius: 6, objectFit: "cover" }} />
+                        <img
+                          src={g.imageUrl}
+                          alt={g.name}
+                          className="w-11 h-11 rounded-xl object-cover shrink-0 border border-white/80 shadow-xs"
+                        />
                       ) : (
-                        <div style={{ width: 40, height: 40, borderRadius: 6, background: "#e2e8f0" }} />
+                        <div className="w-11 h-11 rounded-xl bg-ivory-deep/80 flex items-center justify-center text-ink-muted shrink-0">
+                          <Package size={18} />
+                        </div>
                       )}
-                      <span>
-                        <strong>{g.name}</strong> ({g.category}) — {g.points} Miles | Stock: {g.stock}
-                      </span>
+                      <div className="min-w-0">
+                        <p className="font-serif font-semibold text-sm sm:text-base text-ink truncate">
+                          {g.name}
+                        </p>
+                        <p className="text-xs text-ink-muted tabular-nums">
+                          <span className="text-gold font-medium">
+                            {g.category}
+                          </span>{" "}
+                          · {g.points} Miles · Stock: {g.stock}
+                        </p>
+                      </div>
                     </div>
-                    <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                      <button className="pill" onClick={() => startEditing(g)} style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "12px" }}>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => startEditing(g)}
+                        className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-white hover:text-ink active:scale-95 transition-all"
+                      >
                         <Pencil size={13} /> Edit
                       </button>
-                      <label className="pill" style={{ cursor: "pointer", fontSize: "12px" }}>
-                        Upload Photo
-                        <input type="file" accept="image/*" hidden onChange={(e) => handlePickPhoto(e, g.id)} />
+                      <label className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-ink-soft hover:bg-white hover:text-ink active:scale-95 transition-all cursor-pointer">
+                        <ImageIcon size={13} /> Upload Photo
+                        <input
+                          type="file"
+                          accept="image/*"
+                          hidden
+                          onChange={(e) => handlePickPhoto(e, g.id)}
+                        />
                       </label>
-                      <button className="del-btn" onClick={() => handleDeleteGift(g.id)}>
-                        Delete
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteGift(g.id)}
+                        className="inline-flex items-center gap-1 rounded-xl bg-red-50/90 border border-red-200/80 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 active:scale-95 transition-all"
+                      >
+                        <Trash2 size={13} /> Delete
                       </button>
                     </div>
                   </>

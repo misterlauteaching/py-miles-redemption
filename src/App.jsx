@@ -1,6 +1,16 @@
 import { useEffect, useState } from "react";
 import { ref, onValue } from "firebase/database";
-import { ShoppingCart, LogOut, Award, ShieldCheck, Store, ClipboardList, Globe } from "lucide-react";
+import {
+  ShoppingCart,
+  LogOut,
+  Award,
+  ShieldCheck,
+  Store,
+  ClipboardList,
+  Globe,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
 import { db } from "./firebase";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { translations } from "./translations";
@@ -10,12 +20,25 @@ import MyOrders from "./components/MyOrders";
 import AdminPanel from "./components/AdminPanel";
 
 function MainApp() {
-  const { user, studentInfo, availablePoints, isAdmin, loading, authError, login, logout } = useAuth();
+  const {
+    user,
+    studentInfo,
+    pendingPoints,
+    availablePoints,
+    isAdmin,
+    loading,
+    authError,
+    login,
+    logout,
+  } = useAuth();
   const [gifts, setGifts] = useState([]);
   const [cart, setCart] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [view, setView] = useState("store");
   const [lang, setLang] = useState("zh"); // Default: Traditional Chinese
+  const [scrolled, setScrolled] = useState(false);
+  const [cartPopKey, setCartPopKey] = useState(0);
+  const [toast, setToast] = useState(null);
 
   const t = translations[lang];
   const toggleLang = () => setLang((prev) => (prev === "zh" ? "en" : "zh"));
@@ -30,6 +53,19 @@ function MainApp() {
     return () => unsubscribe();
   }, []);
 
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 2400);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   const handleAddToCart = (gift, qtyToAdd = 1) => {
     setCart((prev) => {
       const existing = prev.find((item) => item.id === gift.id);
@@ -40,6 +76,11 @@ function MainApp() {
         );
       }
       return [...prev, { ...gift, qty: Math.min(gift.stock, qtyToAdd) }];
+    });
+    setCartPopKey((k) => k + 1);
+    setToast({
+      id: Date.now(),
+      text: `${t.addedToast} · ${gift.name} × ${qtyToAdd}`,
     });
   };
 
@@ -57,21 +98,71 @@ function MainApp() {
   const totalCartItems = cart.reduce((sum, item) => sum + item.qty, 0);
 
   if (loading) {
-    return <div className="center-screen">{t.loading}</div>;
+    return (
+      <div className="min-h-dvh flex items-center justify-center p-6">
+        <div className="glass-surface rounded-3xl px-8 py-7 flex flex-col items-center gap-4 animate-modal-in">
+          <div className="w-12 h-12 rounded-2xl bg-gold-soft/90 border border-gold/25 flex items-center justify-center text-gold shadow-sm">
+            <Award size={26} className="animate-pulse" />
+          </div>
+          <p className="text-sm font-medium tracking-wide text-ink-soft">
+            {t.loading}
+          </p>
+        </div>
+      </div>
+    );
   }
 
   if (!user) {
     return (
-      <div className="center-screen login-bg">
-        <div className="login-card">
-          <button className="lang-pill login-lang" onClick={toggleLang}>
-            <Globe size={14} /> {lang === "zh" ? "EN" : "繁中"}
+      <div className="min-h-dvh flex items-center justify-center p-5 sm:p-8 relative overflow-hidden">
+        {/* Soft decorative ambient rings */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 overflow-hidden"
+        >
+          <div className="absolute -top-28 left-1/2 -translate-x-1/2 w-[540px] h-[540px] rounded-full bg-gold/10 blur-3xl" />
+          <div className="absolute -bottom-32 -right-24 w-[420px] h-[420px] rounded-full bg-ink/5 blur-3xl" />
+        </div>
+
+        <div className="glass-surface relative z-10 w-full max-w-md rounded-3xl p-7 sm:p-10 text-center animate-modal-in">
+          <button
+            type="button"
+            className="glass-pill absolute top-5 right-5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-ink-soft hover:bg-white/95 hover:text-ink transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            onClick={toggleLang}
+            title={t.switchLanguage}
+          >
+            <Globe size={13} />
+            <span>{lang === "zh" ? "EN" : "繁中"}</span>
           </button>
-          <Award size={48} className="login-icon" />
-          <h1>{t.loginTitle}</h1>
-          <p>{t.loginDesc}</p>
-          {authError && <div className="alert error">{authError}</div>}
-          <button className="login-btn" onClick={login}>
+
+          <div className="mx-auto mt-3 mb-5 w-16 h-16 rounded-2xl bg-gradient-to-br from-gold-soft to-white border border-gold/30 flex items-center justify-center text-gold shadow-[0_8px_24px_rgba(182,141,64,0.18)]">
+            <Award size={32} strokeWidth={1.8} />
+          </div>
+
+          <p className="text-[11px] uppercase tracking-[0.18em] font-semibold text-gold mb-2">
+            {t.schoolName}
+          </p>
+
+          <h1 className="font-serif text-2xl sm:text-[28px] font-bold tracking-tight text-ink leading-snug">
+            {t.loginTitle}
+          </h1>
+
+          <p className="mt-3 text-sm sm:text-[15px] leading-relaxed text-ink-muted max-w-sm mx-auto">
+            {t.loginDesc}
+          </p>
+
+          {authError && (
+            <div className="mt-5 flex items-start gap-2.5 text-left rounded-xl bg-red-50/90 border border-red-200/80 px-3.5 py-3 text-xs sm:text-sm text-red-700">
+              <AlertCircle size={17} className="shrink-0 mt-0.5" />
+              <span>{authError}</span>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={login}
+            className="mt-7 w-full inline-flex items-center justify-center gap-2.5 rounded-xl bg-ink px-6 py-4 text-base font-semibold text-white tracking-wide shadow-[0_10px_24px_rgba(20,34,56,0.22)] hover:bg-ink-hover hover:-translate-y-0.5 hover:shadow-[0_14px_28px_rgba(20,34,56,0.28)] active:translate-y-0 active:scale-[0.98] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2"
+          >
             {t.loginBtn}
           </button>
         </div>
@@ -79,65 +170,176 @@ function MainApp() {
     );
   }
 
+  const navItems = [
+    { id: "store", label: t.storefront, icon: Store },
+    { id: "orders", label: t.myOrders, icon: ClipboardList },
+    ...(isAdmin ? [{ id: "admin", label: t.adminPanel, icon: ShieldCheck }] : []),
+  ];
+
   return (
-    <div className="app-container">
-      <header className="navbar">
-        <div className="nav-brand">
-          <Award size={24} />
-          <span>{t.brand}</span>
-        </div>
-
-        <nav className="nav-links">
+    <div className="min-h-dvh flex flex-col">
+      {/* Scroll-Aware Frosted Glass Header */}
+      <header
+        className={`sticky top-0 z-30 transition-all duration-300 ${
+          scrolled
+            ? "bg-white/82 backdrop-blur-xl border-b border-border-warm/90 shadow-[0_6px_24px_rgba(20,34,56,0.06)]"
+            : "bg-white/55 backdrop-blur-md border-b border-border-warm/50"
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          {/* Brand */}
           <button
-            className={`nav-btn ${view === "store" ? "active" : ""}`}
+            type="button"
             onClick={() => setView("store")}
+            className="flex items-center gap-2.5 text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold rounded-xl pr-1"
           >
-            <Store size={16} /> {t.storefront}
+            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-gold-soft to-white border border-gold/30 flex items-center justify-center text-gold shadow-xs group-hover:scale-105 transition-transform duration-200">
+              <Award size={20} strokeWidth={2} />
+            </span>
+            <span className="font-serif text-base sm:text-lg font-bold tracking-tight text-ink truncate">
+              {t.brand}
+            </span>
           </button>
-          <button
-            className={`nav-btn ${view === "orders" ? "active" : ""}`}
-            onClick={() => setView("orders")}
+
+          {/* Desktop Segmented Navigation */}
+          <nav
+            aria-label="Primary"
+            className="hidden md:flex items-center gap-1 p-1 rounded-2xl bg-ivory/80 border border-border-warm/80"
           >
-            <ClipboardList size={16} /> {t.myOrders}
-          </button>
-          {isAdmin && (
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = view === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setView(item.id)}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+                    isActive
+                      ? "bg-white text-ink font-semibold shadow-[0_2px_8px_rgba(20,34,56,0.08)] ring-1 ring-border-warm/80"
+                      : "text-ink-muted hover:text-ink hover:bg-white/60"
+                  }`}
+                >
+                  <Icon size={16} className={isActive ? "text-gold" : ""} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right Utility Cluster */}
+          <div className="flex items-center gap-2 sm:gap-2.5">
             <button
-              className={`nav-btn ${view === "admin" ? "active" : ""}`}
-              onClick={() => setView("admin")}
+              type="button"
+              className="glass-pill inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold text-ink-soft hover:bg-white hover:text-ink transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              onClick={toggleLang}
+              title={t.switchLanguage}
             >
-              <ShieldCheck size={16} /> {t.adminPanel}
+              <Globe size={13} />
+              <span>{lang === "zh" ? "EN" : "繁中"}</span>
             </button>
-          )}
-        </nav>
 
-        <div className="nav-user">
-          <button className="lang-pill" onClick={toggleLang} title="Switch Language">
-            <Globe size={14} /> {lang === "zh" ? "EN" : "繁中"}
-          </button>
+            {/* Balance Pill (Desktop / Tablet) */}
+            <div
+              className="hidden sm:flex items-center gap-2 rounded-full bg-ivory/90 border border-border-warm px-3.5 py-1.5 text-xs"
+              title={`School Balance: ${studentInfo.silverRemain}`}
+            >
+              <span className="text-ink-muted font-medium max-w-[110px] truncate">
+                {studentInfo.chName || studentInfo.studentId}
+              </span>
+              <span className="h-3.5 w-px bg-border-warm" />
+              <strong className="font-bold text-gold tabular-nums">
+                {availablePoints} {t.silverMiles}
+              </strong>
+            </div>
 
-          <div className="points-pill" title={`School Balance: ${studentInfo.silverRemain}`}>
-            <span>{studentInfo.chName || studentInfo.studentId}</span>
-            <strong>{availablePoints} {t.silverMiles}</strong>
+            {/* Cart Button */}
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              aria-label={t.cartTitle}
+              className="relative inline-flex items-center justify-center w-10 h-10 rounded-xl bg-ink text-white shadow-sm hover:bg-ink-hover active:scale-95 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2"
+            >
+              <ShoppingCart size={18} />
+              {totalCartItems > 0 && (
+                <span
+                  key={cartPopKey}
+                  className="animate-badge-pop absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-gold text-white text-[11px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white shadow-xs"
+                >
+                  {totalCartItems}
+                </span>
+              )}
+            </button>
+
+            {/* Sign Out */}
+            <button
+              type="button"
+              onClick={logout}
+              title={t.signOut}
+              aria-label={t.signOut}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-xl text-ink-muted hover:text-ink hover:bg-ivory-deep/60 active:scale-95 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            >
+              <LogOut size={17} />
+            </button>
           </div>
-
-          <button className="cart-btn" onClick={() => setIsCartOpen(true)}>
-            <ShoppingCart size={20} />
-            {totalCartItems > 0 && <span className="cart-badge">{totalCartItems}</span>}
-          </button>
-
-          <button className="icon-btn" onClick={logout} title="Sign Out">
-            <LogOut size={18} />
-          </button>
         </div>
       </header>
 
-      <main className="main-content">
+      {/* Main Content Container */}
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-24 md:pb-14">
         {view === "store" && (
-          <Storefront gifts={gifts} cart={cart} onAddToCart={handleAddToCart} t={t} />
+          <Storefront
+            gifts={gifts}
+            cart={cart}
+            onAddToCart={handleAddToCart}
+            studentInfo={studentInfo}
+            availablePoints={availablePoints}
+            pendingPoints={pendingPoints}
+            t={t}
+          />
         )}
         {view === "orders" && <MyOrders t={t} />}
         {view === "admin" && isAdmin && <AdminPanel gifts={gifts} t={t} />}
       </main>
+
+      {/* Mobile Floating Glass Bottom Navigation */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-3 inset-x-4 z-30 glass-surface rounded-2xl p-1.5 flex items-center justify-around gap-1"
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = view === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setView(item.id)}
+              className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-2 rounded-xl text-[11px] font-medium transition-all duration-200 active:scale-95 ${
+                isActive
+                  ? "bg-ink text-white shadow-sm"
+                  : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              <Icon size={17} className={isActive ? "text-gold-soft" : ""} />
+              <span className="truncate max-w-full">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Floating Add-to-Cart Toast */}
+      {toast && (
+        <div
+          key={toast.id}
+          role="status"
+          aria-live="polite"
+          className="animate-toast-in fixed bottom-20 md:bottom-6 left-1/2 z-40 glass-surface rounded-full px-4 py-2.5 flex items-center gap-2 text-xs sm:text-sm font-medium text-ink max-w-[90vw]"
+        >
+          <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+          <span className="truncate">{toast.text}</span>
+        </div>
+      )}
 
       <CartDrawer
         isOpen={isCartOpen}
