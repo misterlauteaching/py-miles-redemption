@@ -822,3 +822,35 @@ body {
 .checkout-btn:hover:not(:disabled) {
   background: var(--gold-accent) !important;
 }
+
+/* Centered, Enlarged, High-Contrast Login Button */
+.login-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.login-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 24px auto 0;
+  padding: 20px 44px !important;
+  font-size: 20px !important;
+  font-weight: 600 !important;
+  color: #FFFFFF !important;
+  background-color: #142238 !important;
+  border: none;
+  border-radius: 12px !important;
+  cursor: pointer;
+  min-width: 280px;
+  box-shadow: 0 8px 20px rgba(20, 34, 56, 0.2);
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.login-btn:hover {
+  background-color: #1E3252 !important;
+  color: #FFFFFF !important;
+  transform: translateY(-2px);
+}
