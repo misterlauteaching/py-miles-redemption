@@ -30,7 +30,7 @@ export function AuthProvider({ children }) {
           return;
         }
 
-        const studentId = email.split("@")[0];
+        const studentId = email.split("@")[0].replace(/\.g$/, "");
         const adminStatus = ADMIN_EMAILS.includes(email);
         setUser(currentUser);
         setIsAdmin(adminStatus);
