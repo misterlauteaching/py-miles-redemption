@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { ref, onValue } from "firebase/database";
-import { Clock, CheckCircle, PackageCheck, ClipboardList } from "lucide-react";
+import {
+  Clock,
+  CheckCircle,
+  PackageCheck,
+  ClipboardList,
+  MapPin,
+  XCircle,
+} from "lucide-react";
 import { db } from "../firebase";
 import { useAuth } from "../context/AuthContext";
 import RevealOnScroll from "./RevealOnScroll";
@@ -12,10 +19,16 @@ const STATUS_STYLES = {
   rejected: "bg-red-50 text-red-800 border-red-200/80",
 };
 
-export default function MyOrders({ t }) {
+export default function MyOrders({ t, activeTab, onTabChange }) {
   const { studentInfo } = useAuth();
   const [orders, setOrders] = useState([]);
-  const [tab, setTab] = useState("pending");
+  const [internalTab, setInternalTab] = useState("pending");
+
+  const tab = activeTab ?? internalTab;
+  const setTab = (next) => {
+    setInternalTab(next);
+    if (onTabChange) onTabChange(next);
+  };
 
   useEffect(() => {
     if (!studentInfo.studentId) return;
@@ -35,16 +48,25 @@ export default function MyOrders({ t }) {
   }, [studentInfo.studentId]);
 
   const filteredOrders = orders.filter((o) => o.status === tab);
+  const hasRejected = orders.some((o) => o.status === "rejected");
 
   const tabs = [
     { id: "pending", label: t?.pending || "Pending", icon: Clock },
-    { id: "approved", label: t?.approved || "Approved", icon: CheckCircle },
+    {
+      id: "approved",
+      label: t?.approved || "Handled, to be collected",
+      icon: CheckCircle,
+    },
     { id: "completed", label: t?.completed || "Completed", icon: PackageCheck },
+    ...(hasRejected
+      ? [{ id: "rejected", label: t?.rejected || "Rejected", icon: XCircle }]
+      : []),
   ];
 
   const getStatusLabel = (status) => {
     if (status === "pending") return t?.pending || "PENDING";
-    if (status === "approved") return t?.approved || "APPROVED";
+    if (status === "approved")
+      return t?.approved || "Handled, to be collected";
     if (status === "completed") return t?.completed || "COMPLETED";
     if (status === "rejected") return t?.rejected || "REJECTED";
     return status.toUpperCase();
@@ -125,10 +147,17 @@ export default function MyOrders({ t }) {
                     </strong>
                     <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
                       {new Date(order.createdAt).toLocaleDateString()}
+                      {order.handledAt && order.status === "approved" && (
+                        <>
+                          {" "}
+                          · {t?.handledAtLabel || "Handled"}{" "}
+                          {new Date(order.handledAt).toLocaleDateString()}
+                        </>
+                      )}
                     </p>
                   </div>
                   <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide ${
+                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide ${
                       STATUS_STYLES[order.status] ||
                       "bg-ivory-deep text-ink-soft border-border-warm"
                     }`}
@@ -155,6 +184,18 @@ export default function MyOrders({ t }) {
                     </li>
                   ))}
                 </ul>
+
+                {order.pickupMessage && (
+                  <div className="mb-3.5 rounded-xl bg-gold-soft/55 border border-gold/30 px-3.5 py-2.5 space-y-1">
+                    <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.08em] font-semibold text-gold-deep">
+                      <MapPin size={13} className="shrink-0" />
+                      <span>{t?.pickupDetails || "Pick-up Details"}</span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-ink leading-relaxed whitespace-pre-line">
+                      {order.pickupMessage}
+                    </p>
+                  </div>
+                )}
 
                 <div className="pt-3 border-t border-border-warm/70 flex items-center justify-between text-sm">
                   <span className="text-ink-muted font-medium">

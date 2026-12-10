@@ -24,6 +24,8 @@ import {
   Pencil,
   Trash2,
   Package,
+  MessageSquareText,
+  Send,
 } from "lucide-react";
 import { db } from "../firebase";
 import ImageCropModal from "./ImageCropModal";
@@ -47,6 +49,9 @@ export default function AdminPanel({ gifts, t }) {
   const [orders, setOrders] = useState([]);
   const [statusFilter, setStatusFilter] = useState("pending");
   const [activeTab, setActiveTab] = useState("orders");
+  const [pickupNotes, setPickupNotes] = useState({});
+  const [savingOrderId, setSavingOrderId] = useState(null);
+  const [savedNoteOrderId, setSavedNoteOrderId] = useState(null);
 
   // Single Gift Form State
   const [giftName, setGiftName] = useState("");
@@ -80,8 +85,30 @@ export default function AdminPanel({ gifts, t }) {
     return () => unsubscribe();
   }, []);
 
-  const updateOrderStatus = async (orderId, newStatus) => {
-    await update(ref(db, `orders/${orderId}`), { status: newStatus });
+  const updateOrderStatus = async (order, newStatus) => {
+    const note = (pickupNotes[order.id] ?? order.pickupMessage ?? "").trim();
+    const payload = { status: newStatus };
+    if (note || order.pickupMessage) {
+      payload.pickupMessage = note;
+    }
+    if (newStatus === "approved") {
+      payload.handledAt = new Date().toISOString();
+    }
+    await update(ref(db, `orders/${order.id}`), payload);
+  };
+
+  const handleSavePickupNote = async (order) => {
+    const note = (pickupNotes[order.id] ?? order.pickupMessage ?? "").trim();
+    setSavingOrderId(order.id);
+    await update(ref(db, `orders/${order.id}`), {
+      pickupMessage: note,
+      handledAt: new Date().toISOString(),
+    });
+    setSavingOrderId(null);
+    setSavedNoteOrderId(order.id);
+    setTimeout(() => {
+      setSavedNoteOrderId((cur) => (cur === order.id ? null : cur));
+    }, 2000);
   };
 
   const exportToExcel = () => {
@@ -94,6 +121,7 @@ export default function AdminPanel({ gifts, t }) {
       "Chinese Name": o.chName,
       Items: o.items.map((i) => `${i.name} (x${i.qty})`).join(", "),
       "Total Silver Miles": o.totalPoints,
+      "Pick-up Details": o.pickupMessage || "",
       Status: o.status.toUpperCase(),
       Date: new Date(o.createdAt).toLocaleString(),
     }));
@@ -370,21 +398,25 @@ export default function AdminPanel({ gifts, t }) {
           {/* Toolbar */}
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0 md:flex-wrap">
-              {["pending", "approved", "completed", "rejected"].map((st) => {
-                const isSelected = statusFilter === st;
+              {[
+                { key: "pending", label: "PENDING" },
+                { key: "approved", label: "HANDLED / TO COLLECT" },
+                { key: "completed", label: "COMPLETED" },
+                { key: "rejected", label: "REJECTED" },
+              ].map(({ key, label }) => {
+                const isSelected = statusFilter === key;
                 return (
                   <button
-                    key={st}
+                    key={key}
                     type="button"
-                    onClick={() => setStatusFilter(st)}
+                    onClick={() => setStatusFilter(key)}
                     className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-all duration-200 active:scale-95 tabular-nums ${
                       isSelected
                         ? "bg-ink text-white shadow-sm"
                         : "glass-pill text-ink-soft hover:bg-white hover:text-ink"
                     }`}
                   >
-                    {st.toUpperCase()} (
-                    {orders.filter((o) => o.status === st).length})
+                    {label} ({orders.filter((o) => o.status === key).length})
                   </button>
                 );
               })}
@@ -407,72 +439,142 @@ export default function AdminPanel({ gifts, t }) {
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {filteredOrders.map((order, idx) => (
-                <RevealOnScroll key={order.id} delay={(idx % 6) * 45}>
-                  <article className="glass-card rounded-2xl p-5 flex flex-col h-full">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-border-warm/70">
-                      <div className="text-sm text-ink">
-                        <strong className="font-serif text-base font-bold">
-                          {order.orderNumber}
-                        </strong>{" "}
-                        <span className="text-ink-muted">—</span>{" "}
-                        <span className="font-medium">{order.chName}</span>{" "}
-                        <span className="text-xs text-ink-muted">
-                          ({order.studentId})
-                        </span>
+              {filteredOrders.map((order, idx) => {
+                const draftNote =
+                  pickupNotes[order.id] ?? order.pickupMessage ?? "";
+                const canEditNote =
+                  order.status === "pending" || order.status === "approved";
+
+                return (
+                  <RevealOnScroll key={order.id} delay={(idx % 6) * 45}>
+                    <article className="glass-card rounded-2xl p-5 flex flex-col h-full gap-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-border-warm/70">
+                        <div className="text-sm text-ink">
+                          <strong className="font-serif text-base font-bold">
+                            {order.orderNumber}
+                          </strong>{" "}
+                          <span className="text-ink-muted">—</span>{" "}
+                          <span className="font-medium">{order.chName}</span>{" "}
+                          <span className="text-xs text-ink-muted">
+                            ({order.studentId})
+                          </span>
+                        </div>
+                        <strong className="text-sm font-bold text-gold tabular-nums">
+                          {order.totalPoints} Silver Miles
+                        </strong>
                       </div>
-                      <strong className="text-sm font-bold text-gold tabular-nums">
-                        {order.totalPoints} Silver Miles
-                      </strong>
-                    </div>
 
-                    <ul className="py-3 space-y-1.5 text-sm text-ink-soft flex-1 list-disc list-inside">
-                      {order.items?.map((i, itemIdx) => (
-                        <li key={itemIdx}>
-                          {i.name} × {i.qty}
-                        </li>
-                      ))}
-                    </ul>
+                      <ul className="space-y-1.5 text-sm text-ink-soft flex-1 list-disc list-inside">
+                        {order.items?.map((i, itemIdx) => (
+                          <li key={itemIdx}>
+                            {i.name} × {i.qty}
+                          </li>
+                        ))}
+                      </ul>
 
-                    <div className="pt-3 border-t border-border-warm/70 flex flex-wrap gap-2">
-                      {order.status === "pending" && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => updateOrderStatus(order.id, "approved")}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-hover active:scale-95 transition-all"
+                      {/* Teacher Pick-up Details Message Box */}
+                      {canEditNote ? (
+                        <div className="space-y-1.5 pt-1">
+                          <label
+                            htmlFor={`pickup-note-${order.id}`}
+                            className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft"
                           >
-                            <Check size={14} /> Approve
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => updateOrderStatus(order.id, "rejected")}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 active:scale-95 transition-all"
-                          >
-                            <X size={14} /> Reject
-                          </button>
-                        </>
+                            <MessageSquareText
+                              size={14}
+                              className="text-gold shrink-0"
+                            />
+                            <span>
+                              Pick-up Details / Message to Student (領取詳情)
+                            </span>
+                          </label>
+                          <textarea
+                            id={`pickup-note-${order.id}`}
+                            rows={2}
+                            value={draftNote}
+                            onChange={(e) =>
+                              setPickupNotes((prev) => ({
+                                ...prev,
+                                [order.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="e.g. Please collect at Staff Room 2 during recess / after school (bring student ID)"
+                            className="glass-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm text-ink placeholder:text-ink-muted/70 resize-y"
+                          />
+                        </div>
+                      ) : (
+                        order.pickupMessage && (
+                          <div className="rounded-xl bg-ivory/80 border border-border-warm/80 px-3.5 py-2.5 text-xs text-ink-soft space-y-0.5">
+                            <p className="font-semibold text-ink">
+                              Pick-up Details:
+                            </p>
+                            <p className="whitespace-pre-line">
+                              {order.pickupMessage}
+                            </p>
+                          </div>
+                        )
                       )}
-                      {order.status === "approved" && (
+
+                      <div className="pt-3 border-t border-border-warm/70 flex flex-wrap gap-2">
+                        {order.status === "pending" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateOrderStatus(order, "approved")
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-gold active:scale-95 transition-all"
+                            >
+                              <Send size={13} /> Approve &amp; Send to Student
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateOrderStatus(order, "rejected")
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 active:scale-95 transition-all"
+                            >
+                              <X size={14} /> Reject
+                            </button>
+                          </>
+                        )}
+                        {order.status === "approved" && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={savingOrderId === order.id}
+                              onClick={() => handleSavePickupNote(order)}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-gold active:scale-95 disabled:opacity-50 transition-all"
+                            >
+                              <Send size={13} />
+                              {savedNoteOrderId === order.id
+                                ? "Updated & Sent ✓"
+                                : savingOrderId === order.id
+                                ? "Saving..."
+                                : "Update Pick-up Message"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateOrderStatus(order, "completed")
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 active:scale-95 transition-all"
+                            >
+                              <PackageCheck size={14} /> Mark Completed
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
-                          onClick={() => updateOrderStatus(order.id, "completed")}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 active:scale-95 transition-all"
+                          onClick={() => exportReceiptDocx(order)}
+                          className="inline-flex items-center gap-1.5 rounded-xl glass-pill px-3.5 py-2 text-xs font-semibold text-ink-soft hover:bg-white hover:text-ink active:scale-95 transition-all"
                         >
-                          <PackageCheck size={14} /> Mark Completed
+                          <FileText size={14} /> Download .docx Receipt
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => exportReceiptDocx(order)}
-                        className="inline-flex items-center gap-1.5 rounded-xl glass-pill px-3.5 py-2 text-xs font-semibold text-ink-soft hover:bg-white hover:text-ink active:scale-95 transition-all"
-                      >
-                        <FileText size={14} /> Download .docx Receipt
-                      </button>
-                    </div>
-                  </article>
-                </RevealOnScroll>
-              ))}
+                      </div>
+                    </article>
+                  </RevealOnScroll>
+                );
+              })}
             </div>
           )}
         </div>
