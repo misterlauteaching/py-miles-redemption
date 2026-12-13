@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Search, ShoppingBag, Package, X, Sparkles, Minus, Plus } from "lucide-react";
 import RevealOnScroll from "./RevealOnScroll";
+import { GIFT_CATEGORIES } from "../giftCategories";
 
 export default function Storefront({
   gifts,
@@ -16,9 +17,13 @@ export default function Storefront({
   const [modalGift, setModalGift] = useState(null);
   const [pickQty, setPickQty] = useState(1);
 
+  // Filter tabs follow the same category order as the grouped catalogue,
+  // showing only categories that actually have gifts.
+  const presentCategories = new Set(gifts.map((g) => g.category).filter(Boolean));
   const categories = [
     "All",
-    ...new Set(gifts.map((g) => g.category).filter(Boolean)),
+    ...GIFT_CATEGORIES.filter((cat) => presentCategories.has(cat)),
+    ...[...presentCategories].filter((cat) => !GIFT_CATEGORIES.includes(cat)),
   ];
 
   const filteredGifts = gifts.filter((gift) => {

@@ -30,25 +30,13 @@ import {
 import { db } from "../firebase";
 import ImageCropModal from "./ImageCropModal";
 import RevealOnScroll from "./RevealOnScroll";
-
-const GIFT_CATEGORIES = [
-  "文具",
-  "薯片",
-  "飲品",
-  "朱古力",
-  "速食",
-  "糖果",
-  "餅乾",
-  "日用品",
-  "精品",
-  "玩具",
-  "其他",
-];
+import { GIFT_CATEGORIES, GIFT_SORT_OPTIONS, sortGiftsBy } from "../giftCategories";
 
 export default function AdminPanel({ gifts, t }) {
   const [orders, setOrders] = useState([]);
   const [statusFilter, setStatusFilter] = useState("pending");
   const [activeTab, setActiveTab] = useState("orders");
+  const [giftSort, setGiftSort] = useState("type-miles");
   const [pickupNotes, setPickupNotes] = useState({});
   const [savingOrderId, setSavingOrderId] = useState(null);
   const [savedNoteOrderId, setSavedNoteOrderId] = useState(null);
@@ -356,6 +344,8 @@ export default function AdminPanel({ gifts, t }) {
   };
 
   const filteredOrders = orders.filter((o) => o.status === statusFilter);
+
+  const sortedGifts = sortGiftsBy(gifts, giftSort);
 
   return (
     <div className="space-y-6">
@@ -710,8 +700,28 @@ export default function AdminPanel({ gifts, t }) {
           </form>
 
           {/* Existing Gifts List */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <h2 className="font-serif text-lg font-bold text-ink">
+              Existing Gifts ({gifts.length})
+            </h2>
+            <label className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-ink-soft">
+              Sort by
+              <select
+                value={giftSort}
+                onChange={(e) => setGiftSort(e.target.value)}
+                className="glass-input rounded-xl px-3.5 py-2.5 text-sm text-ink"
+                aria-label="Sort gifts"
+              >
+                {GIFT_SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <div className="space-y-2.5">
-            {gifts.map((g) => (
+            {sortedGifts.map((g) => (
               <div
                 key={g.id}
                 className="glass-card rounded-2xl p-3.5 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
