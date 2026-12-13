@@ -21,6 +21,7 @@ import Storefront from "./components/Storefront";
 import CartDrawer from "./components/CartDrawer";
 import MyOrders from "./components/MyOrders";
 import AdminPanel from "./components/AdminPanel";
+import { sortGifts } from "./giftCategories";
 
 function getSeenHandledMap(studentId) {
   if (!studentId) return {};
@@ -76,7 +77,8 @@ function MainApp() {
     const unsubscribe = onValue(giftsRef, (snapshot) => {
       const data = snapshot.val() || {};
       const list = Object.entries(data).map(([id, val]) => ({ id, ...val }));
-      setGifts(list);
+      // Display order: type of goods first, then PY miles ascending.
+      setGifts(sortGifts(list));
     });
     return () => unsubscribe();
   }, []);
